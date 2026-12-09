@@ -9444,35 +9444,36 @@ function projectWellPanel(p){
   const plannedDepth=firstVal(w.permittedDepth,p.permittedDepth,p.plannedDepth);
   const plannedFlow=firstVal(w.permittedFlow,p.permittedFlow,p.designFlow,p.requiredFlow);
   const actualDepth=firstVal(w.actualDepth,p.actualDepth);
-  const actualFlow=firstVal(w.actualFlow,p.actualFlow);
   const layerCount=Array.isArray(w.layers)?w.layers.length:0;
-  const tab=(name,label)=>`<button class="project-well-tab ${wellTabState[p.id]===name?'active':''}" data-well-tab-pid="${p.id}" data-well-tab="${name}" onclick="setWellTab('${p.id}','${name}')">${label}</button>`;
-  return `<div class="panel project-doc-section">
+  const pid=String(p.id);
+  if(wellEditState[pid]){
+    return `<div class="panel project-doc-section project-well-onepage">
+      <div class="panelhead"><div><h2>🕳️ Kút</h2><div class="label">Kútadatok szerkesztése</div></div></div>
+      <div class="project-well-content" id="well-content-${esc(pid)}"><div id="well-tab-body-${esc(pid)}">${wellEditContent(p,wellTabState[pid]||"overview")}</div></div>
+    </div>`;
+  }
+  const edit=(tab,label="Szerkesztés")=>`<button class="btn secondary small" onclick="editProjectWellSection('${esc(pid)}','${tab}')">${label}</button>`;
+  const section=(title,tab,body,extra="")=>`<section class="project-well-onepage-section">
+    <div class="project-well-onepage-head"><h3>${title}</h3><div class="project-well-onepage-actions">${extra}${edit(tab)}</div></div>
+    ${body}
+  </section>`;
+  const planned=undocumented?"":section("Engedély / terv","planned",wellTabContent(p,"planned"));
+  const actual=section("Kivitelezési adatok","actual",wellTabContent(p,"actual"));
+  const layers=section("Rétegsor","layers",wellLayerRows(p),`<button class="btn secondary small" onclick="openWellLayerEditor('${esc(pid)}')">+ Réteg</button>`);
+  const measurements=section("Mérések","measurements",wellTabContent(p,"measurements"));
+  return `<div class="panel project-doc-section project-well-onepage">
     <div class="panelhead">
-      <div><h2>🕳️ Kút</h2><div class="label">A részletes adatok külön füleken jelennek meg</div></div>
-      <button class="btn secondary small" onclick="editProjectWell('${p.id}')">Szerkesztés</button>
+      <div><h2>🕳️ Kút</h2><div class="label">A kút valamennyi műszaki adata egy helyen.</div></div>
+      ${edit("overview")}
     </div>
-
-    <div class="project-well-summary">
+    <div class="project-well-summary project-well-summary-compact">
       <div class="project-well-stat"><div class="label">${undocumented?"Tervezett mélység":"Engedélyezett mélység"}</div><div class="value">${esc(projectWellDisplayValue(plannedDepth,"m"))}</div></div>
       <div class="project-well-stat"><div class="label">${undocumented?"Szükséges vízhozam":"Engedélyezett vízhozam"}</div><div class="value">${esc(projectWellDisplayValue(plannedFlow,"l/min"))}</div></div>
       <div class="project-well-stat"><div class="label">Tényleges mélység</div><div class="value">${esc(projectWellDisplayValue(actualDepth,"m"))}</div></div>
       <div class="project-well-stat"><div class="label">Rétegek</div><div class="value">${layerCount} db</div></div>
     </div>
-
-    <div class="project-well-tabs">
-      ${tab("overview","Áttekintés")}
-      ${undocumented?"":tab("planned","Engedély / terv")}
-      ${tab("actual","Kivitelezés")}
-      ${tab("layers","Rétegsor")}
-      ${tab("measurements","Mérések")}
-    </div>
-    <div class="project-well-content" id="well-content-${p.id}">
-      <div id="well-tab-body-${p.id}">
-        ${wellEditState[p.id]
-          ? wellEditContent(p, wellTabState[p.id]||"overview")
-          : wellTabContent(p,wellTabState[p.id]||"overview")}
-      </div>
+    <div class="project-well-onepage-body" id="well-content-${esc(pid)}">
+      ${planned}${actual}${layers}${measurements}
     </div>
   </div>`;
 }
@@ -9758,8 +9759,10 @@ function wellEditContent(p,tab){
     input("aquifer","Vízadó réteg",val("aquifer",w.aquifer), 'placeholder="pl. pleisztocén homok"')
   );
 }
-function editProjectWell(pid){
-  const p=db.projects.find(x=>x.id===pid);if(!p)return;
+function editProjectWell(pid){ editProjectWellSection(pid,"overview"); }
+function editProjectWellSection(pid,section){
+  const p=db.projects.find(x=>String(x.id)===String(pid));if(!p)return;
+  wellTabState[pid]=section||"overview";
   wellEditState[pid]=true;
   wellEditDraft[pid]=null;
   render();
@@ -18333,6 +18336,27 @@ function auditProcessCompletion(record){
   return {ok:issues.length===0,issues};
 }
 </script>
+
+<style id="project-well-onepage-compact-css">
+.project-well-onepage{padding:14px 16px}
+.project-well-onepage .project-well-summary-compact{gap:8px;margin:8px 0 12px}
+.project-well-onepage .project-well-stat{padding:8px 11px}
+.project-well-onepage .project-well-stat .value{font-size:14px;margin-top:2px}
+.project-well-onepage-body{display:flex;flex-direction:column;gap:10px}
+.project-well-onepage-section{border-top:1px solid #e2e8f0;padding-top:9px}
+.project-well-onepage-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.project-well-onepage-head h3{margin:0;font-size:14px;font-weight:750}
+.project-well-onepage-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.project-well-onepage-section .project-well-simple-grid{gap:2px 18px}
+.project-well-onepage-section .project-well-simple-row{padding:5px 0}
+.project-well-onepage-section .project-well-tech-block{margin-top:8px;padding-top:8px}
+.project-well-onepage-section .project-well-tech-head span,
+.project-well-onepage-section .project-well-tech-row span{padding:6px 8px}
+.project-well-onepage-section .project-well-source{margin-top:5px}
+.project-well-onepage-section .linked-item{padding:6px 8px;margin:4px 0}
+.project-well-onepage-section .project-well-simple-row .value{font-size:13px!important}
+@media(max-width:700px){.project-well-onepage{padding:10px}.project-well-onepage-head{align-items:flex-start}.project-well-onepage .project-well-summary-compact{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 </body>
 </html><style id="project-process-single-column-v158">
 /* Projekt folyamat: a megnevezések és az értékek két szépen igazított, fix oszlopban. */
